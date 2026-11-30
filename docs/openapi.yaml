@@ -2141,13 +2141,12 @@ components:
       description: >-
         Returns documents with contributors affiliated with this top level organization (institution)
         or any of its sub-units. Accepts a Cristin organization identifier or a full URI.
-      example: "185.0.0.0"
+      example: "20754.0.0.0"
       required: false
       style: form
       explode: true
       schema:
         type: string
-        format: uri
     topLevelOrganizationNotParam:
       name: top_level_organization_not
       in: query
