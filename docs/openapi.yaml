@@ -3003,30 +3003,6 @@ components:
               description: Ticket search results (numberOf = [size])
               items:
                 $ref: "#/components/schemas/Ticket"
-    PublicationFullSearchResponse:
-      allOf: # Combines SearchResponse with PublicationFull hits
-        - $ref: "#/components/schemas/SearchResponse"
-        - type: object
-          required:
-            - hits
-          properties:
-            hits:
-              type: array
-              description: Publication search results (numberOf = [size])
-              items:
-                $ref: "#/components/schemas/PublicationFull"
-    PublicationSimplifiedSearchResponse:
-      allOf: # Combines SearchResponse with PublicationSimplified hits
-        - $ref: "#/components/schemas/SearchResponse"
-        - type: object
-          required:
-            - hits
-          properties:
-            hits:
-              type: array
-              description: Publication search results (numberOf = [size])
-              items:
-                $ref: "#/components/schemas/PublicationSimplified"
     PagedSearchResponse:
       type: object
       description: Search meta information, with results
@@ -3104,40 +3080,6 @@ components:
           description: ImportCandidate search results (numberOf = [size])
           items:
             $ref: "#/components/schemas/ImportCandidate"
-    PublicationSearchCsv:
-      type: string
-      description: Export publication search results
-      properties:
-        url:
-          type: string
-          description: Uri(id) of the publication
-        title:
-          type: string
-          description: Title of the publication
-        publicationDate:
-          type: string
-          description: Publication date
-        type:
-          type: string
-          description: Publication instance
-        contributors:
-          type: string
-          description: List of contributors of the publication
-      example: |-
-        url;title;publicationDate;type;contributors
-        "https://example/publication";"Title";"2020-09-02";"AcademicArticle";"Rached Fristedt,Per Arnér"
-    ImportCandidateSearchResponse:
-      allOf: # Combines SearchResponse with ImportCandidate hits
-        - $ref: "#/components/schemas/SearchResponse"
-        - type: object
-          required:
-            - hits
-          properties:
-            hits:
-              type: array
-              description: Import candidate search results (numberOf = [size])
-              items:
-                $ref: "#/components/schemas/ImportCandidate"
     Context:
       type: string
       pattern: 'https:\/\/.*$'
