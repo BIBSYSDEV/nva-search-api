@@ -959,7 +959,7 @@ components:
       schema:
         type: string
     additionalIdentifiersNotParam:
-      name: additional_identifiers
+      name: additional_identifiers_not
       in: query
       description: "Returns document without identifier value."
       example: "2-s2.0-85120179645"
