@@ -520,25 +520,37 @@ paths:
       tags:
         - external
       description: |
-        <h3>Search for public available publications by given criteria</h3>
-        <p>All parameters documented with <code>snake_case</code>, but <code>camelCase</code> is also accepted. 
-        They accept more than one value, each value must be separated by a <code>comma</code>. 
-        If you use <code>space</code> between search phrases, it will usually be interpreted as words that should be found in the text.
-        The more hits it gets, the closer to the top of search result an item will be.</p>
+        <h3>Search for publicly available publications by given criteria</h3>
+        <p>Parameter names are documented in <code>snake_case</code>, but <code>camelCase</code> is also accepted, and names 
+        are case-insensitive.</p>
+        <p>Most parameters accept several values separated by a <code>comma</code>. Parameters come in three flavours:
+        <code>name</code> (results must match), <code>name_not</code> (results must not match) and
+        <code>name_should</code> (results must match at least one of the values).</p>
+        <p>Paging: use either <code>from</code>/<code>size</code>, <code>page</code>/<code>size</code>, or
+        <code>search_after</code> (they cannot be combined). <code>from</code> + <code>size</code> cannot exceed 10&nbsp;000;
+        use <code>search_after</code> (the <code>nextSearchAfterResults</code> link in the response) to page deeper.</p>
       operationId: searchResources
       parameters:
         - name: Accept
           in: header
-          description: Requested response format and version of the returned payload
+          description: >-
+            Requested response format and version of the returned payload.
+            Defaults to the legacy JSON model when no version is given.
           schema:
             type: string
           examples:
             versionOne:
               value: application/json; version=1
-              description: Version 1 of the Api
+              description: Legacy JSON model (same as no version)
             version2024-12-01:
-              value: application/json; version=2023-05-26
-              description: Version 2024-12-01 of the Api
+              value: application/json; version=2024-12-01
+              description: Simplified JSON model, version 2024-12-01
+            csv:
+              value: text/csv
+              description: Comma separated values
+            bibtex:
+              value: text/x-bibtex
+              description: BibTeX
             jsonLd:
               value: application/ld+json
               description: Schema.org JSON-LD
@@ -577,6 +589,7 @@ paths:
         - $ref: "#/components/parameters/excludeParentPublicationYearParam"
         - $ref: "#/components/parameters/excludeScientificValuePublisherParam"
         - $ref: "#/components/parameters/excludeScientificValueSeriesParam"
+        - $ref: "#/components/parameters/filesParam"
         - $ref: "#/components/parameters/fundingIdentifierNotParam"
         - $ref: "#/components/parameters/fundingIdentifierParam"
         - $ref: "#/components/parameters/fundingIdentifierShouldParam"
@@ -587,7 +600,6 @@ paths:
         - $ref: "#/components/parameters/grantIdentifierNotParam"
         - $ref: "#/components/parameters/grantIdentifierParam"
         - $ref: "#/components/parameters/grantIdentifierShouldParam"
-        - $ref: "#/components/parameters/hasFileParam"
         - $ref: "#/components/parameters/hasIsbnParam"
         - $ref: "#/components/parameters/hasIssnParam"
         - $ref: "#/components/parameters/hasNpiSubjectHeadingParam"
@@ -608,7 +620,6 @@ paths:
         - $ref: "#/components/parameters/issnShouldParam"
         - $ref: "#/components/parameters/licenseNotParam"
         - $ref: "#/components/parameters/licenseParam"
-        - $ref: "#/components/parameters/licenseShouldParam"
         - $ref: "#/components/parameters/modifiedBeforeParam"
         - $ref: "#/components/parameters/modifiedSinceParam"
         - $ref: "#/components/parameters/npiSubjectHeadingNotParam"
@@ -619,7 +630,6 @@ paths:
         - $ref: "#/components/parameters/orcidShouldParam"
         - $ref: "#/components/parameters/parentPublicationParam"
         - $ref: "#/components/parameters/parentPublicationYearParam"
-        - $ref: "#/components/parameters/parentPublicationShouldParam"
         - $ref: "#/components/parameters/parentTypeParam"
         - $ref: "#/components/parameters/projectNotParam"
         - $ref: "#/components/parameters/projectParam"
@@ -648,7 +658,6 @@ paths:
         - $ref: "#/components/parameters/seriesShouldParam"
         - $ref: "#/components/parameters/statusNotParam"
         - $ref: "#/components/parameters/statusParam"
-        - $ref: "#/components/parameters/statusShouldParam"
         - $ref: "#/components/parameters/tagsNotParam"
         - $ref: "#/components/parameters/tagsParam"
         - $ref: "#/components/parameters/tagsShouldParam"
@@ -665,13 +674,13 @@ paths:
         - $ref: "#/components/parameters/userNotParam"
         - $ref: "#/components/parameters/userParam"
         - $ref: "#/components/parameters/userShouldParam"
-        - $ref: "#/components/parameters/langParam"
         - $ref: "#/components/parameters/fieldsParam"
         - $ref: "#/components/parameters/fromParam"
         - $ref: "#/components/parameters/sizeParam"
-        - $ref: "#/components/parameters/sortParam"
+        - $ref: "#/components/parameters/resourceSortParam"
         - $ref: "#/components/parameters/orderParam"
         - $ref: "#/components/parameters/pageParam"
+        - $ref: "#/components/parameters/searchAfterParam"
         - $ref: "#/components/parameters/excludeSubunits"
         - $ref: "#/components/parameters/scientificValueParam"
         - $ref: "#/components/parameters/scientificValuePublisherParam"
@@ -950,7 +959,7 @@ components:
       schema:
         type: string
     additionalIdentifiersNotParam:
-      name: additional_identifiers
+      name: additional_identifiers_not
       in: query
       description: "Returns document without identifier value."
       example: "2-s2.0-85120179645"
@@ -1089,7 +1098,7 @@ components:
     createdBeforeParam:
       name: created_before
       in: query
-      description: "Results created before and inclusive the given date, (yyyy-mm-dd)."
+      description: "Results created before (not including) the given date. Accepts yyyy, yyyy-MM, yyyy-MM-dd or an ISO-8601 timestamp."
       example: "2005-03-17"
       required: false
       style: form
@@ -1100,7 +1109,7 @@ components:
     createdSinceParam:
       name: created_since
       in: query
-      description: "Results created since and inclusive the given date, (yyyy-mm-dd)."
+      description: "Results created on or after the given date. Accepts yyyy, yyyy-MM, yyyy-MM-dd or an ISO-8601 timestamp."
       example: "2005-03-17"
       required: false
       style: form
@@ -1151,8 +1160,8 @@ components:
     scopusIdentifierParam:
       name: scopus_identifier
       in: query
-      description: "Returns documents with the cristin identifier."
-      example: "1234"
+      description: "Returns documents with this Scopus identifier."
+      example: "2-s2.0-12345678999"
       required: false
       style: form
       explode: true
@@ -1201,6 +1210,7 @@ components:
     excludeParentPublicationYearParam:
       name: exclude_parent_publication_year
       in: query
+      description: "Filters out documents whose parent publication was published in any of these years."
       example: "2025"
       required: false
       style: form
@@ -1208,50 +1218,20 @@ components:
       schema:
         type: string
     excludeScientificValuePublisherParam:
-      name: exclude_parent_type
+      name: exclude_scientific_value_publisher
       in: query
-      description: "Filters out documents whose publisher scientific values matches the specified value."
-      example: "LevelOne"
+      description: "Filters out documents whose publisher has any of these scientific values (comma separated)."
+      example: "LevelZero"
       required: false
       style: form
       explode: true
       schema:
         type: string
     excludeScientificValueSeriesParam:
-      name: exclude_parent_type
+      name: exclude_scientific_value_series
       in: query
-      description: "Filters out documents whose series scientific values matches the specified value."
-      example: "Anthology"
-      required: false
-      style: form
-      explode: true
-      schema:
-        type: string
-    scientificValueParam:
-      name: scientific_value
-      in: query
-      description: "Returns document with provided scientific values separated by comma."
-      example: "LevelOne,LevelTwo"
-      required: false
-      style: form
-      explode: true
-      schema:
-        type: string
-    scientificValuePublisherParam:
-      name: scientific_value
-      in: query
-      description: "Returns document with provided publisher scientific values separated by comma."
-      example: "LevelOne,LevelTwo"
-      required: false
-      style: form
-      explode: true
-      schema:
-        type: string
-    scientificValueSeriesParam:
-      name: scientific_value
-      in: query
-      description: "Returns document with provided series scientific values separated by comma."
-      example: "LevelOne,LevelTwo"
+      description: "Filters out documents whose series has any of these scientific values (comma separated)."
+      example: "LevelZero"
       required: false
       style: form
       explode: true
@@ -1306,6 +1286,20 @@ components:
               user,
               year_reported,
             ]
+    filesParam:
+      name: files
+      in: query
+      description: "Returns documents with this file status."
+      required: false
+      style: form
+      explode: true
+      examples:
+        public files:
+          value: hasPublicFiles
+        no files:
+          value: noFiles
+      schema:
+        type: string
     fundingParam:
       name: funding
       in: query
@@ -1453,33 +1447,30 @@ components:
     idParam:
       name: id
       in: query
-      description: "Returns document with the identifier (UUID)."
+      description: "Returns the document with the provided identifier."
       required: false
       style: form
       explode: true
       schema:
         type: string
-        format: uuid
     idNotParam:
       name: id_not
       in: query
-      description: "Returns document without these identifiers (UUID)."
+      description: "Returns the document without the provided identifier."
       required: false
       style: form
       explode: true
       schema:
         type: string
-        format: uuid
     idShouldParam:
       name: id_should
       in: query
-      description: "Returns document with these identifiers (UUID)."
+      description: "Returns the document with the provided identifier."
       required: false
       style: form
       explode: true
       schema:
         type: string
-        format: uuid
     importStatusParam:
       name: import_status
       in: query
@@ -1503,7 +1494,7 @@ components:
     instanceTypeParam:
       name: instance_type
       in: query
-      description: "Returns document with this instanceType."
+      description: "Returns documents with any of these instance types (comma separated)."
       example: JournalArticle
       required: false
       style: form
@@ -1513,7 +1504,7 @@ components:
     instanceTypeNotParam:
       name: instance_type_not
       in: query
-      description: "Returns document without this instanceType."
+      description: "Returns documents without any of these instance types (comma separated)."
       example: JournalArticle
       required: false
       style: form
@@ -1523,7 +1514,7 @@ components:
     instanceTypeShouldParam:
       name: instance_type_should
       in: query
-      description: "Returns document with these instanceTypes."
+      description: "Returns documents with any of these instance types (comma separated). Same as instance_type."
       example: JournalArticle
       required: false
       style: form
@@ -1533,7 +1524,7 @@ components:
     institutionParam:
       name: institution
       in: query
-      description: "Returns document with this institution id (URI)."
+      description: "Returns documents where a contributor is affiliated with an institution matching all these words. Matches the institution's id, name or acronym."
       examples:
         Id:
           value: "185"
@@ -1671,7 +1662,7 @@ components:
     modifiedBeforeParam:
       name: modified_before
       in: query
-      description: "Results modified before and inclusive the given date, (yyyy-mm-dd)."
+      description: "Results modified before (not including) the given date. Accepts yyyy, yyyy-MM, yyyy-MM-dd or an ISO-8601 timestamp."
       example: "2005-03-17"
       required: false
       style: form
@@ -1682,7 +1673,7 @@ components:
     modifiedSinceParam:
       name: modified_since
       in: query
-      description: "Results modified since and inclusive the given date, (yyyy-mm-dd)."
+      description: "Results modified on or after the given date. Accepts yyyy, yyyy-MM, yyyy-MM-dd or an ISO-8601 timestamp."
       example: "2005-03-17"
       required: false
       style: form
@@ -1762,6 +1753,8 @@ components:
     parentPublicationYearParam:
       name: parent_publication_year
       in: query
+      description: "Returns documents whose parent publication was published in any of these years."
+      example: "2025"
       required: false
       style: form
       explode: true
@@ -1821,8 +1814,8 @@ components:
     projectShouldParam:
       name: project_should
       in: query
-      description: "Returns document with these project IDs."
-      example: "2123456"
+      description: "Returns documents with any of these project ids (full URI)."
+      example: "https://api.nva.unit.no/cristin/project/123456"
       required: false
       style: form
       explode: true
@@ -1831,7 +1824,7 @@ components:
     publicationLanguageParam:
       name: publication_language
       in: query
-      description: "Returns document with these publication languages (URI)."
+      description: "Returns documents with any of these publication languages (URI)."
       example: "http://lexvo.org/id/iso639-3/nob"
       required: false
       style: form
@@ -1853,7 +1846,7 @@ components:
     publicationLanguageShouldParam:
       name: publication_language_should
       in: query
-      description: "Returns document with these publication languages codes ()."
+      description: "Returns documents with any of these publication languages (URI)."
       example: "http://lexvo.org/id/iso639-3/nob"
       required: false
       style: form
@@ -1864,14 +1857,16 @@ components:
     publicationYearParam:
       name: publication_year
       in: query
-      description: "Returns documents with any of these publication years."
+      description: >-
+        Returns documents published in this year, or within an inclusive range of years given as 'from,to'.
+        Either end of the range may be left empty ('2020,' or ',2022').
       examples:
         single:
           summary: Single year
           value: "2022"
-        multiple:
-          summary: One of multiple possible years
-          value: "2022,2023"
+        range:
+          summary: Inclusive range of years
+          value: "2020,2023"
       required: false
       style: form
       explode: true
@@ -1880,7 +1875,8 @@ components:
     publicationYearBeforeParam:
       name: publication_year_before
       in: query
-      description: "Returns document with publication year prior to value."
+      description: "Returns documents with a publication year before (not including) this year."
+      example: "2022"
       required: false
       style: form
       explode: true
@@ -1890,7 +1886,8 @@ components:
     publicationYearSinceParam:
       name: publication_year_since
       in: query
-      description: "Returns document with publication year starting from value."
+      description: "Returns documents with a publication year on or after this year."
+      example: "2020"
       required: false
       style: form
       explode: true
@@ -1900,7 +1897,7 @@ components:
     publishedBeforeParam:
       name: published_before
       in: query
-      description: "Results published before and inclusive the given date, (yyyy-mm-dd)"
+      description: "Results published before (not including) the given date. Accepts yyyy, yyyy-MM, yyyy-MM-dd or an ISO-8601 timestamp."
       example: "2005-03-17"
       required: false
       style: form
@@ -1911,20 +1908,19 @@ components:
     publishedBetweenParam:
       name: published_between
       in: query
-      description: "Returns document with date between values."
-      example: ["2005-03-17", "2010-01-01"]
+      description: >-
+        Results published between two dates, both inclusive, given as 'from,to'.
+        Either end may be left empty for an open range ('2023-01-01,' or ',2023-12-31').
+      example: "2005-03-17,2010-01-01"
       required: false
       style: form
       explode: true
       schema:
-        type: array
-        items:
-          type: string
-          format: date
+        type: string
     publishedSinceParam:
       name: published_since
       in: query
-      description: "Results published since and inclusive the given date, (yyyy-mm-dd)."
+      description: "Results published on or after the given date. Accepts yyyy, yyyy-MM, yyyy-MM-dd or an ISO-8601 timestamp."
       example: "2005-03-17"
       required: false
       style: form
@@ -1981,6 +1977,36 @@ components:
       name: publisher_should
       in: query
       description: "Returns document with these publishers."
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: string
+    scientificValueParam:
+      name: scientific_value
+      in: query
+      description: "Returns documents with any of these scientific values (comma separated)."
+      example: "LevelOne,LevelTwo"
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: string
+    scientificValuePublisherParam:
+      name: scientific_value_publisher
+      in: query
+      description: "Returns documents whose publisher has any of these scientific values (comma separated)."
+      example: "LevelOne,LevelTwo"
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: string
+    scientificValueSeriesParam:
+      name: scientific_value_series
+      in: query
+      description: "Returns documents whose series has any of these scientific values (comma separated)."
+      example: "LevelOne,LevelTwo"
       required: false
       style: form
       explode: true
@@ -2112,13 +2138,15 @@ components:
     topLevelOrganizationParam:
       name: top_level_organization
       in: query
-      description: "Returns documents with this reference."
+      description: >-
+        Returns documents with contributors affiliated with this top level organization (institution)
+        or any of its sub-units. Accepts a Cristin organization identifier or a full URI.
+      example: "20754.0.0.0"
       required: false
       style: form
       explode: true
       schema:
         type: string
-        format: uri
     topLevelOrganizationNotParam:
       name: top_level_organization_not
       in: query
@@ -2132,7 +2160,10 @@ components:
     unitParam:
       name: unit
       in: query
-      description: "Returns document with these words in the Id."
+      description: >-
+        Returns documents with contributors affiliated with this organization or any of its sub-units.
+        Accepts a Cristin organization identifier or a full URI. Use exclude_subunits=true to
+        match the organization only.
       example: 185.53.18.10
       required: false
       style: form
@@ -2142,7 +2173,9 @@ components:
     unitNotParam:
       name: unit_not
       in: query
-      description: "Returns document without these words in the Id."
+      description: >-
+        Returns documents without contributors affiliated with this organization or any of its sub-units.
+        Accepts a Cristin organization identifier or a full URI.
       example: 185.53.18.10
       required: false
       style: form
@@ -2152,7 +2185,7 @@ components:
     unitShouldParam:
       name: unit_should
       in: query
-      description: "Returns document with any of these words in the Id."
+      description: "Returns documents with contributors affiliated with any of these organizations (full URI)."
       example: 185.53.18.10
       required: false
       style: form
@@ -2210,7 +2243,7 @@ components:
     scientificReportingPeriodSinceParam:
       name: scientific_report_period_since
       in: query
-      description: "Returns document with scientific reporting year after this value."
+      description: "Returns documents reported in this scientific reporting year or later."
       example: "2011"
       required: false
       style: form
@@ -2220,7 +2253,7 @@ components:
     scientificReportingPeriodBeforeParam:
       name: scientific_report_period_before
       in: query
-      description: "Returns document with scientific reporting year before this value."
+      description: "Returns documents reported before (not including) this scientific reporting year."
       example: "2023"
       required: false
       style: form
@@ -2230,7 +2263,7 @@ components:
     excludeSubunits:
       name: exclude_subunits
       in: query
-      description: "Exclude sub-units of the provided viewingScope"
+      description: "When true, unit and top_level_organization only match the given organization, not its sub-units."
       example: true
       required: false
       style: form
@@ -2521,7 +2554,7 @@ components:
     categoryParam:
       name: category
       in: query
-      description: "Returns documents with this category code, only one category code is allowed."
+      description: "Returns documents with any of these category codes (comma separated). Alias of instance_type."
       example: JournalArticle
       required: false
       style: form
@@ -2531,7 +2564,7 @@ components:
     categoryNotParam:
       name: category_not
       in: query
-      description: "Returns documents without these category codes. Support list of Enums."
+      description: "Returns documents without any of these category codes (comma separated). Alias of instance_type_not."
       example: JournalArticle
       required: false
       style: form
@@ -2541,7 +2574,7 @@ components:
     categoryShouldParam:
       name: category_should
       in: query
-      description: "Returns documents with these category codes. Support list of Enums."
+      description: "Returns documents with any of these category codes (comma separated). Alias of instance_type."
       example: "JournalArticle"
       required: false
       style: form
@@ -2552,7 +2585,7 @@ components:
     orderParam:
       name: order
       in: query
-      description: "SortOrder is either 'asc' or 'desc'. See Search and sort Default sort order is on 'cristin_result_id' in ascending order."
+      description: "Sort order, 'asc' or 'desc', applied to the last field given in sort. Same as appending ':asc' or ':desc' to sort. Default is 'desc'."
       example: "asc"
       required: false
       style: form
@@ -2563,7 +2596,7 @@ components:
     pageParam:
       name: page
       in: query
-      description: "Page number, zero based, see from and size."
+      description: "Page number, zero based. The offset becomes page * size. Cannot be combined with from or search_after."
       example: 0
       required: false
       style: form
@@ -2623,6 +2656,44 @@ components:
       schema:
         type: string
         pattern: '^(\w+(:(asc|desc))?,)*\w+(:(asc|desc))?$'
+    resourceSortParam:
+      name: sort
+      in: query
+      description: >-
+        Sorts on the given field(s). Default is 'relevance' (best match first).
+        Append ':asc' or ':desc' to set the order; the default order is desc.
+        Comma-separate for composite sorting. 'identifier' is always added as the final tie-breaker.
+        [order_by] is also accepted as parameter name.
+        Valid fields: relevance, identifier, category, instance_type, created_date, modified_date,
+        published_date, publication_date, title, unit_id, user.
+      required: false
+      style: form
+      explode: true
+      examples:
+        newest_first:
+          value: "published_date:desc"
+        ascending:
+          value: "title:asc"
+        default_order:
+          summary: Order omitted, defaults to desc
+          value: "created_date"
+        composite:
+          value: "category:asc,published_date:desc"
+      schema:
+        type: string
+        pattern: '^(\w+(:(asc|desc))?,)*\w+(:(asc|desc))?$'
+    searchAfterParam:
+      name: search_after
+      in: query
+      description: >-
+        Cursor for deep paging past 10 000 results. Do not build this yourself: follow the
+        nextSearchAfterResults link from the previous response. Requires an explicit sort other than
+        relevance, and cannot be combined with from or page.
+      required: false
+      style: form
+      explode: true
+      schema:
+        type: string
     #--- not in use
     langParam:
       deprecated: true
@@ -2931,30 +3002,6 @@ components:
               description: Ticket search results (numberOf = [size])
               items:
                 $ref: "#/components/schemas/Ticket"
-    PublicationFullSearchResponse:
-      allOf: # Combines SearchResponse with PublicationFull hits
-        - $ref: "#/components/schemas/SearchResponse"
-        - type: object
-          required:
-            - hits
-          properties:
-            hits:
-              type: array
-              description: Publication search results (numberOf = [size])
-              items:
-                $ref: "#/components/schemas/PublicationFull"
-    PublicationSimplifiedSearchResponse:
-      allOf: # Combines SearchResponse with PublicationSimplified hits
-        - $ref: "#/components/schemas/SearchResponse"
-        - type: object
-          required:
-            - hits
-          properties:
-            hits:
-              type: array
-              description: Publication search results (numberOf = [size])
-              items:
-                $ref: "#/components/schemas/PublicationSimplified"
     PagedSearchResponse:
       type: object
       description: Search meta information, with results
@@ -3032,40 +3079,6 @@ components:
           description: ImportCandidate search results (numberOf = [size])
           items:
             $ref: "#/components/schemas/ImportCandidate"
-    PublicationSearchCsv:
-      type: string
-      description: Export publication search results
-      properties:
-        url:
-          type: string
-          description: Uri(id) of the publication
-        title:
-          type: string
-          description: Title of the publication
-        publicationDate:
-          type: string
-          description: Publication date
-        type:
-          type: string
-          description: Publication instance
-        contributors:
-          type: string
-          description: List of contributors of the publication
-      example: |-
-        url;title;publicationDate;type;contributors
-        "https://example/publication";"Title";"2020-09-02";"AcademicArticle";"Rached Fristedt,Per Arnér"
-    ImportCandidateSearchResponse:
-      allOf: # Combines SearchResponse with ImportCandidate hits
-        - $ref: "#/components/schemas/SearchResponse"
-        - type: object
-          required:
-            - hits
-          properties:
-            hits:
-              type: array
-              description: Import candidate search results (numberOf = [size])
-              items:
-                $ref: "#/components/schemas/ImportCandidate"
     Context:
       type: string
       pattern: 'https:\/\/.*$'
