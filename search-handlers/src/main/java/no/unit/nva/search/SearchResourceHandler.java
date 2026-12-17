@@ -69,8 +69,8 @@ public class SearchResourceHandler extends ApiGatewayHandler<Void, String> {
       throws BadRequestException {
     LOGGER.info(
         "Resource query headers and parameters: Accept={} version={}, parameters={}",
-        requestInfo.getHeaders().get("version"),
         requestInfo.getHeaders().get("Accept"),
+        requestInfo.getHeaders().get("version"),
         requestInfo.getQueryParameters());
     var version = ContentTypeUtils.extractVersionFromRequestInfo(requestInfo);
 
